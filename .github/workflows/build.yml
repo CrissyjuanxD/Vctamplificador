@@ -29,7 +29,7 @@ jobs:
           $t = "$PWD\build\Release\engine_test.exe"; $fail = 0
           function Play($a) { Start-Process $t -ArgumentList $a -PassThru -WindowStyle Hidden }
           Write-Host '--- Amplificacion'
-          $p = Play 'play 40 1000 1 0'; $q = Play 'play 30 2000 0.5 14'
+          $p = Play 'play 50 1000 1 0'; $q = Play 'play 30 2000 0.5 17'
           Start-Sleep 2; & $t measure; if ($LASTEXITCODE) { $fail = 1 }
           $p, $q | Stop-Process -ErrorAction SilentlyContinue
           Start-Sleep 1
@@ -50,7 +50,7 @@ jobs:
           $bad = 0; $exe = "$PWD\build\Release\VCTAmplificador.exe"
           $s = Start-Process "$PWD\build\Release\engine_test.exe" -ArgumentList 'play 40 1000 1 0' -PassThru -WindowStyle Hidden
           $p = Start-Process $exe -PassThru; Start-Sleep 3
-          $h = [W]::FindWindow('VCTAmplificadorVentana', $null)
+          $h = [W]::FindWindow('VCTAmplificadorVentana', [NullString]::Value)
           Check ([W]::IsWindowVisible($h)) 'la ventana se abre'
           Shot 'normal'
           [void][W]::SendMessage($h, 0x111, [IntPtr]1400, [IntPtr]0); Start-Sleep 5; Shot 'boost'

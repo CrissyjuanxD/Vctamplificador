@@ -72,6 +72,7 @@ static void listen(double secs, double (&amp)[2], double* wobble = nullptr) {
         if (!n) { Sleep(5); continue; }
         BYTE* d; DWORD fl;
         MUST(cap->GetBuffer(&d, &n, &fl, nullptr, nullptr));
+        if (fl & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) { std::printf("     la medicion perdio datos en %.2f s\n", double(x.size()) / f->nSamplesPerSec); }
         for (UINT32 i = 0; i < n; ++i) x.push_back(fl & AUDCLNT_BUFFERFLAGS_SILENT ? 0 : ((float*)d)[i * f->nChannels]);
         cap->ReleaseBuffer(n);
     }
@@ -99,7 +100,8 @@ static void listen(double secs, double (&amp)[2], double* wobble = nullptr) {
         std::sort(o.begin(), o.end());
         const double mid = o[o.size() / 2];
         int off = 0;
-        for (double a : all) off += std::fabs(a - mid) > mid * 0.05;
+        for (size_t i = 0; i < all.size(); ++i)
+            if (std::fabs(all[i] - mid) > mid * 0.05) { ++off; std::printf("     irregular en %.2f s: %.5f\n", double(i) / 20, all[i]); }
         *wobble = 100.0 * off / double(all.size());
         std::printf("     mediana %.5f min %.5f max %.5f, ventanas irregulares %d de %d\n", mid, lo, hi, off, int(all.size()));
     }
@@ -158,17 +160,17 @@ int main(int argc, char** argv) {
     listen(4, base, &w0);
     e.setGain(4); e.start(); waitActive(e);
     int u = e.underruns(), t = e.trims();
-    listen(4, a, &w);
-    std::printf("     huecos %d, recortes %d en 4 s\n", e.underruns() - u, e.trims() - t);
+    listen(8, a, &w);
+    std::printf("     huecos %d, recortes %d en 8 s\n", e.underruns() - u, e.trims() - t);
     near_(a[0] / base[0], 4, "400% / 100%");
     // Los cortes propios de la maquina virtual se ven tambien sin amplificar.
-    const bool steady = w <= w0 + 4;
+    const bool steady = w <= w0 + 3;
     std::printf("%s nivel estable: irregular %.1f %% (sin amplificar %.1f %%)\n", steady ? "ok  " : "FALLA", w, w0);
     bad += !steady;
     e.setGain(6); Sleep(500);
     listen(1, a);
     near_(a[0] / base[0], 6, "600% / 100%");
-    Sleep(3000);  // entra el segundo programa, con volumen propio de 0.5
+    Sleep(2000);  // entra el segundo programa, con volumen propio de 0.5
     double late[2];
     listen(1, late);
     near_(late[0] / base[0], 6, "600% con dos programas");
