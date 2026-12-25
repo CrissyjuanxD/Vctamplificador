@@ -1,0 +1,89 @@
+name: Compilar
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        run: |
+          cmake -S . -B build -A x64 -DBUILD_TESTS=ON
+          cmake --build build --config Release --parallel
+          if ($LASTEXITCODE) { exit 1 }
+          .\build\Release\dsp_test.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VCTAmplificador
+          path: build/Release/VCTAmplificador.exe
+          if-no-files-found: error
+      # Tarjeta de sonido virtual para probar con audio de verdad.
+      - uses: LABSN/sound-ci-helpers@v1
+      - name: Probar el motor de audio
+        run: |
+          $t = "$PWD\build\Release\engine_test.exe"; $fail = 0
+          function Play($a) { Start-Process $t -ArgumentList $a -PassThru -WindowStyle Hidden }
+          Write-Host '--- Amplificacion'
+          $p = Play 'play 40 1000 1 0'; $q = Play 'play 30 2000 0.5 11'
+          Start-Sleep 2; & $t measure; if ($LASTEXITCODE) { $fail = 1 }
+          $p, $q | Stop-Process -ErrorAction SilentlyContinue
+          Start-Sleep 1
+          Write-Host '--- Recuperacion tras un cierre inesperado'
+          $p = Play 'play 40 1000 1 0'; Start-Sleep 2
+          & $t crash; Start-Sleep 1; & $t volumes 1
+          & $t heal; if ($LASTEXITCODE) { $fail = 1 }
+          $p | Stop-Process -ErrorAction SilentlyContinue
+          exit $fail
+      - name: Probar la ventana
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,string t);[DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll")]public static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,IntPtr l);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out R r);public struct R{public int l,t,r,b;}}'
+          New-Item -ItemType Directory shots | Out-Null
+          function Shot($n) { $r = New-Object W+R; [void][W]::GetWindowRect($h, [ref]$r); $b = New-Object Drawing.Bitmap ($r.r-$r.l), ($r.b-$r.t); [Drawing.Graphics]::FromImage($b).CopyFromScreen($r.l, $r.t, 0, 0, $b.Size); $b.Save("$PWD\shots\$n.png") }
+          function Check($ok, $m) { if ($ok) { "ok   $m" } else { "FALLA $m"; $script:bad = 1 } }
+          $bad = 0; $exe = "$PWD\build\Release\VCTAmplificador.exe"
+          $s = Start-Process "$PWD\build\Release\engine_test.exe" -ArgumentList 'play 40 1000 1 0' -PassThru -WindowStyle Hidden
+          $p = Start-Process $exe -PassThru; Start-Sleep 3
+          $h = [W]::FindWindow('VCTAmplificadorVentana', $null)
+          Check ([W]::IsWindowVisible($h)) 'la ventana se abre'
+          Shot 'normal'
+          [void][W]::SendMessage($h, 0x111, [IntPtr]1400, [IntPtr]0); Start-Sleep 5; Shot 'boost'
+          Check ((Get-ItemProperty HKCU:\Software\VCTAmplificador).Level -eq 400) 'guarda el nivel'
+          $pos = [IntPtr]((41 -shl 16) -bor 336)
+          [void][W]::SendMessage($h, 0x201, [IntPtr]1, $pos); Start-Sleep 1; Shot 'light'
+          [void][W]::SendMessage($h, 0x10, [IntPtr]0, [IntPtr]0); Start-Sleep 2
+          Check (-not [W]::IsWindowVisible($h) -and -not $p.HasExited) 'cerrar la deja en segundo plano'
+          $two = Start-Process $exe -PassThru; Start-Sleep 2
+          Check ($two.HasExited -and [W]::IsWindowVisible($h)) 'abrirla otra vez muestra la misma'
+          "     memoria: $([math]::Round((Get-Process -Id $p.Id).PrivateMemorySize64/1MB,1)) MB"
+          [void][W]::PostMessage($h, 0x111, [IntPtr]2, [IntPtr]0)
+          Check ($p.WaitForExit(5000)) 'Salir la termina'
+          & .\build\Release\engine_test.exe volumes 1; if ($LASTEXITCODE) { $bad = 1 }
+          $s | Stop-Process -ErrorAction SilentlyContinue
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: shots
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: VCTAmplificador
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -q "\"${GITHUB_REF_NAME#v}\"" src/version.h
+          gh release create "$GITHUB_REF_NAME" VCTAmplificador.exe --verify-tag --title "VCT Amplificador ${GITHUB_REF_NAME#v}" --notes-file NOTAS.md
