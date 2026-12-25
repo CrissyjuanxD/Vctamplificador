@@ -15,6 +15,9 @@ endif()
 set(LIBS ole32 oleaut32 avrt advapi32 uuid)
 add_executable(VCTAmplificador WIN32 src/main.cpp src/engine.cpp src/app.rc)
 target_link_libraries(VCTAmplificador ${LIBS} gdiplus dwmapi shell32 user32 gdi32)
+if(MSVC)
+  target_link_options(VCTAmplificador PRIVATE /MANIFEST:NO)  # ya va en app.rc
+endif()
 
 option(BUILD_TESTS "Compilar pruebas" OFF)
 if(BUILD_TESTS)
