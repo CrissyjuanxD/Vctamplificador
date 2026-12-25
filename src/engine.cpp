@@ -480,6 +480,7 @@ struct Runner {
             TRY(out.service->GetBuffer(n, &data));
             const size_t have = std::min(queue.size() - head, size_t(n) * 2);
             std::memset(data, 0, size_t(n) * 8);
+            if (have < size_t(n) * 2) ++e.underruns_;
             if (have) std::memcpy(data, queue.data() + head, have * sizeof(float));
             head += have;
             if (head > 16384) { queue.erase(queue.begin(), queue.begin() + ptrdiff_t(head)); head = 0; }
@@ -509,7 +510,7 @@ struct Runner {
                 const float level = dsp.process(block.data(), block.size() / 2, gain, e.bassCut_);
                 if (level > e.peak_) e.peak_ = level;
                 queue.insert(queue.end(), block.begin(), block.end());
-                if (queue.size() - head > maxQueue) head = queue.size() - keep;
+                if (queue.size() - head > maxQueue) { head = queue.size() - keep; ++e.trims_; }
             }
             TRY(play());
         }

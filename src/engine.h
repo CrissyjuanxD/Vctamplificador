@@ -19,6 +19,8 @@ public:
     State state() const { return state_; }
     long lastError() const { return hr_; }
     int tapMode() const { return tap_; }  // 0 sin medir, 1 antes del volumen, 2 despues
+    int underruns() const { return underruns_; }  // huecos en la salida (diagnostico)
+    int trims() const { return trims_; }          // recortes de cola para limitar el retraso
     float takePeak() { return peak_.exchange(0.0f); }
 
 private:
@@ -27,7 +29,7 @@ private:
     std::atomic<bool> bassCut_{true}, quit_{false};
     std::atomic<State> state_{State::Idle};
     std::atomic<long> hr_{0};
-    std::atomic<int> tap_{0};
+    std::atomic<int> tap_{0}, underruns_{0}, trims_{0};
     HANDLE wake_ = nullptr;
     std::thread thread_;
     friend struct Runner;

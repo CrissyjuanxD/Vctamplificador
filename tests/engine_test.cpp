@@ -6,6 +6,7 @@
 #include <audioclient.h>
 #include <audiopolicy.h>
 #include <mmdeviceapi.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -77,6 +78,7 @@ static void listen(double secs, double (&amp)[2], double* wobble = nullptr) {
     c->Stop();
     const size_t win = f->nSamplesPerSec / 20;
     double lo = 1e9, hi = 0;
+    std::vector<double> all;
     for (int k = 0; k < 2; ++k) {
         double sum = 0; int count = 0;
         for (size_t at = 0; at + win <= x.size(); at += win, ++count) {
@@ -87,11 +89,20 @@ static void listen(double secs, double (&amp)[2], double* wobble = nullptr) {
             }
             const double a = 2 * std::sqrt(re * re + im * im) / double(win);
             sum += a;
-            if (!k) { lo = std::fmin(lo, a); hi = std::fmax(hi, a); }
+            if (!k) { all.push_back(a); lo = std::fmin(lo, a); hi = std::fmax(hi, a); }
         }
         amp[k] = sum / count;
     }
-    if (wobble) *wobble = hi > 0 ? (hi - lo) / hi : 1;
+    if (wobble) {
+        // Porcentaje de ventanas de 50 ms que se apartan mas de 5 % de la mediana.
+        std::vector<double> o = all;
+        std::sort(o.begin(), o.end());
+        const double mid = o[o.size() / 2];
+        int off = 0;
+        for (double a : all) off += std::fabs(a - mid) > mid * 0.05;
+        *wobble = 100.0 * off / double(all.size());
+        std::printf("     mediana %.5f min %.5f max %.5f, ventanas irregulares %d de %d\n", mid, lo, hi, off, int(all.size()));
+    }
     std::printf("     1 kHz %.5f   2 kHz %.5f\n", amp[0], amp[1]);
 }
 static int bad = 0;
@@ -101,7 +112,7 @@ static void near_(double got, double want, const char* what) {
     std::fflush(stdout);
     bad += !ok;
 }
-static bool volumes(float want) {
+static bool volumes(float want, bool infoOnly = false) {
     IAudioSessionManager2* m; IAudioSessionEnumerator* e; int n = 0, seen = 0; bool ok = true;
     MUST(device()->Activate(__uuidof(IAudioSessionManager2), CLSCTX_ALL, nullptr, (void**)&m));
     MUST(m->GetSessionEnumerator(&e));
@@ -115,6 +126,7 @@ static bool volumes(float want) {
         std::printf("     sesion %d estado %d volumen %.4f\n", i, int(s), x);
         if (s == AudioSessionStateActive) { ++seen; ok &= std::fabs(x - want) < 0.01f; }
     }
+    if (infoOnly) return true;
     std::printf("%s volumen de programas activos = %.2f\n", ok && seen ? "ok  " : "FALLA", want);
     return ok && seen;
 }
@@ -128,7 +140,7 @@ int main(int argc, char** argv) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     const char* mode = argc > 1 ? argv[1] : "";
     if (!std::strcmp(mode, "play")) return play(atof(argv[2]), atof(argv[3]), float(atof(argv[4])), atof(argv[5]));
-    if (!std::strcmp(mode, "volumes")) return volumes(float(atof(argv[2]))) ? 0 : 1;
+    if (!std::strcmp(mode, "volumes")) return volumes(float(atof(argv[2])), argc > 3) ? 0 : 1;
     Engine e;
     if (!std::strcmp(mode, "crash")) {
         e.setGain(4); e.start(); waitActive(e);
@@ -142,16 +154,21 @@ int main(int argc, char** argv) {
         return ok ? 0 : 1;
     }
     double base[2], a[2], w = 0;
-    listen(1.5, base);
+    double w0 = 0;
+    listen(4, base, &w0);
     e.setGain(4); e.start(); waitActive(e);
-    listen(2, a, &w);
+    int u = e.underruns(), t = e.trims();
+    listen(4, a, &w);
+    std::printf("     huecos %d, recortes %d en 4 s\n", e.underruns() - u, e.trims() - t);
     near_(a[0] / base[0], 4, "400% / 100%");
-    std::printf("%s nivel estable, sin cortes ni eco: variacion %.3f\n", w < 0.1 ? "ok  " : "FALLA", w);
-    bad += !(w < 0.1);
+    // Los cortes propios de la maquina virtual se ven tambien sin amplificar.
+    const bool steady = w <= w0 + 4;
+    std::printf("%s nivel estable: irregular %.1f %% (sin amplificar %.1f %%)\n", steady ? "ok  " : "FALLA", w, w0);
+    bad += !steady;
     e.setGain(6); Sleep(500);
     listen(1, a);
     near_(a[0] / base[0], 6, "600% / 100%");
-    Sleep(6000);  // entra el segundo programa, con volumen propio de 0.5
+    Sleep(3000);  // entra el segundo programa, con volumen propio de 0.5
     double late[2];
     listen(1, late);
     near_(late[0] / base[0], 6, "600% con dos programas");

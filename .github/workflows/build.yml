@@ -29,17 +29,18 @@ jobs:
           $t = "$PWD\build\Release\engine_test.exe"; $fail = 0
           function Play($a) { Start-Process $t -ArgumentList $a -PassThru -WindowStyle Hidden }
           Write-Host '--- Amplificacion'
-          $p = Play 'play 40 1000 1 0'; $q = Play 'play 30 2000 0.5 11'
+          $p = Play 'play 40 1000 1 0'; $q = Play 'play 30 2000 0.5 14'
           Start-Sleep 2; & $t measure; if ($LASTEXITCODE) { $fail = 1 }
           $p, $q | Stop-Process -ErrorAction SilentlyContinue
           Start-Sleep 1
           Write-Host '--- Recuperacion tras un cierre inesperado'
           $p = Play 'play 40 1000 1 0'; Start-Sleep 2
-          & $t crash; Start-Sleep 1; & $t volumes 1
+          & $t crash; Start-Sleep 1; & $t volumes 1 info
           & $t heal; if ($LASTEXITCODE) { $fail = 1 }
           $p | Stop-Process -ErrorAction SilentlyContinue
           exit $fail
       - name: Probar la ventana
+        if: ${{ !cancelled() }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           Add-Type 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,string t);[DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll")]public static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,IntPtr l);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out R r);public struct R{public int l,t,r,b;}}'
