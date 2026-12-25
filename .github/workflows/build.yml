@@ -87,4 +87,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           grep -q "\"${GITHUB_REF_NAME#v}\"" src/version.h
-          gh release create "$GITHUB_REF_NAME" VCTAmplificador.exe --verify-tag --title "VCT Amplificador ${GITHUB_REF_NAME#v}" --notes-file NOTAS.md
+          # La release puede haberse creado ya desde la web: se completa con el .exe.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --notes ""
+          gh release upload "$GITHUB_REF_NAME" VCTAmplificador.exe --clobber
+          gh release edit "$GITHUB_REF_NAME" --title "VCT Amplificador ${GITHUB_REF_NAME#v}" --notes-file NOTAS.md
