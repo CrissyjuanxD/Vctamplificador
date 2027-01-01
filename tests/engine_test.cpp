@@ -167,17 +167,17 @@ int main(int argc, char** argv) {
     const bool steady = w <= w0 + 3;
     std::printf("%s nivel estable: irregular %.1f %% (sin amplificar %.1f %%)\n", steady ? "ok  " : "FALLA", w, w0);
     bad += !steady;
-    e.setGain(6); Sleep(500);
+    e.setGain(10); Sleep(500);
     listen(1, a);
-    near_(a[0] / base[0], 6, "600% / 100%");
+    near_(a[0] / base[0], 10, "1000% / 100%");
     Sleep(2000);  // entra el segundo programa, con volumen propio de 0.5
     double late[2];
     listen(1, late);
-    near_(late[0] / base[0], 6, "600% con dos programas");
+    near_(late[0] / base[0], 10, "1000% con dos programas");
     e.setGain(1); Sleep(1500);
     listen(1, a);
     near_(a[0] / base[0], 1, "de vuelta a 100%");
-    near_(late[1] / a[1], e.tapMode() == 2 ? 6 : 12, "programa abierto despues");
+    near_(late[1] / a[1], e.tapMode() == 2 ? 10 : 20, "programa abierto despues");
     e.setGain(3); waitActive(e);
     e.stop(); Sleep(300);
     listen(1, a);

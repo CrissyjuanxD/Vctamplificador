@@ -21,7 +21,7 @@ const wchar_t kTitle[] = L"VCT Amplificador";
 const wchar_t kKey[] = L"Software\\VCTAmplificador";
 const wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr UINT WM_TRAY = WM_APP + 1;
-constexpr int kMin = 100, kMax = 600, kW = 370, kH = 322, kPoints = 48;
+constexpr int kMin = 100, kMax = 1000, kW = 370, kH = 322, kPoints = 48;
 constexpr float kTrackL = 30, kTrackR = 340, kTrackY = 152;
 enum Cmd { CmdOpen = 1, CmdExit, CmdAutostart, CmdBass, CmdPreset = 1000 };
 enum class Hit { None, Slider, Minus, Plus, Theme };
@@ -248,7 +248,7 @@ int levelAt(float x) {
 
 void trayMenu() {
     HMENU m = CreatePopupMenu(), p = CreatePopupMenu();
-    for (int v = 100; v <= 600; v += 100) {
+    for (int v = 100; v <= kMax; v += 100) {
         wchar_t s[32];
         swprintf(s, 32, v == 100 ? L"%d%% (normal)" : L"%d%%", v);
         AppendMenuW(p, MF_STRING | (v == g_level ? MF_CHECKED : 0), UINT_PTR(CmdPreset + v), s);

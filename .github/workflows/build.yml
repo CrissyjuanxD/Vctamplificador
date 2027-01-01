@@ -53,8 +53,8 @@ jobs:
           $h = [W]::FindWindow('VCTAmplificadorVentana', [NullString]::Value)
           Check ([W]::IsWindowVisible($h)) 'la ventana se abre'
           Shot 'normal'
-          [void][W]::SendMessage($h, 0x111, [IntPtr]1400, [IntPtr]0); Start-Sleep 5; Shot 'boost'
-          Check ((Get-ItemProperty HKCU:\Software\VCTAmplificador).Level -eq 400) 'guarda el nivel'
+          [void][W]::SendMessage($h, 0x111, [IntPtr]2000, [IntPtr]0); Start-Sleep 5; Shot 'boost'
+          Check ((Get-ItemProperty HKCU:\Software\VCTAmplificador).Level -eq 1000) 'guarda el nivel'
           $pos = [IntPtr]((41 -shl 16) -bor 336)
           [void][W]::SendMessage($h, 0x201, [IntPtr]1, $pos); Start-Sleep 1; Shot 'light'
           [void][W]::SendMessage($h, 0x10, [IntPtr]0, [IntPtr]0); Start-Sleep 2

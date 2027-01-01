@@ -1,6 +1,6 @@
 # VCT Amplificador
 
-Sube el volumen de todo Windows (juegos, videos, música) hasta el 600 %, donde 100 % es el volumen normal. Un solo `.exe`, sin drivers ni instalación.
+Sube el volumen de todo Windows (juegos, videos, música) hasta el 1000 %, donde 100 % es el volumen normal. Un solo `.exe`, sin drivers ni instalación.
 
 **[Descargar la última versión](https://github.com/CrissyjuanxD/Vctamplificador/releases/latest)** · Windows 10 (2004 o posterior) y Windows 11, 64 bits.
 

@@ -13,9 +13,9 @@ static float run(float amp, float hz, float gain, bool cut, float* mx = nullptr)
     return p;
 }
 int main() {
-    check(std::fabs(run(0.1f, 1000, 6, true) - 0.6f) < 0.01f, "600% multiplica por 6");
-    check(std::fabs(run(0.001f, 1000, 600, true) - 0.6f) < 0.01f, "600% compensando la atenuacion");
-    float m; const float p = run(1.0f, 1000, 6, false, &m);
+    check(std::fabs(run(0.05f, 1000, 10, true) - 0.5f) < 0.01f, "1000% multiplica por 10");
+    check(std::fabs(run(0.0005f, 1000, 1000, true) - 0.5f) < 0.01f, "1000% compensando la atenuacion");
+    float m; const float p = run(1.0f, 1000, 10, false, &m);
     check(m <= 0.9501f && p > 0.9f, "el limitador no pasa del techo");
     check(run(0.1f, 20, 4, true) < 0.05f, "filtra graves profundos");
     check(std::fabs(run(0.1f, 20, 4, false) - 0.4f) < 0.01f, "sin filtro conserva los graves");
